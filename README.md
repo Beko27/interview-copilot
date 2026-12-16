@@ -1,5 +1,7 @@
 # Interview Copilot
 
+> **Transparency:** this project was vibe coded with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent. I described what I wanted and made the product decisions; Claude Code wrote the code, ran the tests and checked the UI. Treat it as a personal tool, not audited software.
+
 A personal, local-only desktop app. It listens to a call, transcribes it on your GPU, detects the interviewer's question and streams a first-person answer into an overlay that screen shares do not capture. Answers are grounded in your resume, the job description and your prep notes.
 
 AI runs through **your Claude Pro plan via the Claude Code CLI** (`claude -p`). No Anthropic API key or Console account is used. Audio and transcripts stay on this machine. The only network traffic is the Claude Code CLI talking to Anthropic, plus a one-time Whisper model download.
