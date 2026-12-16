@@ -1,0 +1,95 @@
+/* overlay.css is imported for .card, .pill, .dot, .caret, .sq; scope its window-level rules back out */
+.content .card {
+  max-width: 640px;
+}
+
+.side .side-item-2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-8);
+}
+.date {
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--text-tertiary);
+}
+.side-empty {
+  padding: var(--s-8);
+  font-size: var(--fs-12);
+  color: var(--text-disabled);
+}
+
+.q-label {
+  margin-bottom: var(--s-8);
+}
+.q-text {
+  font-size: var(--fs-15);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  user-select: text;
+}
+
+.answer-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-12);
+}
+.answer-text {
+  font-size: var(--fs-13);
+  line-height: 1.6;
+  color: var(--text-secondary);
+  user-select: text;
+}
+
+.focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  padding: var(--s-16);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-card);
+  background: var(--bg-panel);
+}
+.focus p {
+  font-size: var(--fs-13);
+  color: var(--text-primary);
+  user-select: text;
+}
+
+.debrief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-24);
+}
+.debrief section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-12);
+}
+.next {
+  margin-top: var(--s-8);
+  font-size: var(--fs-15);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  user-select: text;
+}
+.dbullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+}
+.dbullets li {
+  display: flex;
+  gap: var(--s-12);
+  font-size: var(--fs-13);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  user-select: text;
+}
+.sq-13 {
+  height: 1.5em;
+}

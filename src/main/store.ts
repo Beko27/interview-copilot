@@ -1,0 +1,105 @@
+import { app } from 'electron'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Answer, Goal, Settings, Turn } from '../shared/types'
+
+const dir = () => app.getPath('userData')
+const dataFile = () => join(dir(), 'data.json')
+export const sessionsDir = () => join(dir(), 'sessions')
+
+export const DEFAULT_SETTINGS: Settings = {
+  activeGoalId: null,
+  shape: 'concise',
+  length: 'standard',
+  autoAnswer: true,
+  autoCapture: true,
+  language: 'auto',
+  answerLanguage: 'match',
+  whisperModel: 'large-v3-turbo',
+  claudeModel: 'sonnet',
+  claudePath: '',
+}
+
+interface Data {
+  settings: Settings
+  goals: Goal[]
+}
+
+let data: Data | null = null
+
+export function load(): Data {
+  if (data) return data
+  let raw: Partial<Data> = {}
+  try {
+    raw = JSON.parse(readFileSync(dataFile(), 'utf8'))
+  } catch {
+    // first run or unreadable file: start from defaults
+  }
+  data = { settings: { ...DEFAULT_SETTINGS, ...raw.settings }, goals: raw.goals ?? [] }
+  return data
+}
+
+function save() {
+  // Write-then-rename so a crash mid-write never truncates the user's goals.
+  const tmp = dataFile() + '.tmp'
+  writeFileSync(tmp, JSON.stringify(data, null, 2))
+  renameSync(tmp, dataFile())
+}
+
+export const getSettings = () => load().settings
+export const getGoals = () => load().goals
+export const activeGoal = () => load().goals.find((g) => g.id === load().settings.activeGoalId) ?? null
+
+export function setSettings(patch: Partial<Settings>) {
+  Object.assign(load().settings, patch)
+  save()
+  return load().settings
+}
+
+export function saveGoal(goal: Goal) {
+  const goals = load().goals
+  const i = goals.findIndex((g) => g.id === goal.id)
+  if (i >= 0) goals[i] = goal
+  else goals.push(goal)
+  if (!load().settings.activeGoalId) load().settings.activeGoalId = goal.id
+  save()
+  return goals
+}
+
+export function deleteGoal(id: string) {
+  const d = load()
+  d.goals = d.goals.filter((g) => g.id !== id)
+  if (d.settings.activeGoalId === id) d.settings.activeGoalId = d.goals[0]?.id ?? null
+  save()
+  return d.goals
+}
+
+export interface SessionRecord {
+  id: string
+  kind: 'live' | 'practice'
+  startedAt: number
+  goalName: string
+  turns: Turn[]
+  answers: Answer[]
+  /** Raw debrief text (see shared/debrief.ts). */
+  debrief?: string
+}
+
+export function saveSession(s: SessionRecord) {
+  if (!existsSync(sessionsDir())) mkdirSync(sessionsDir(), { recursive: true })
+  writeFileSync(join(sessionsDir(), `${s.id}.json`), JSON.stringify(s, null, 2))
+}
+
+/** All saved sessions, newest first. */
+export function readSessions(): SessionRecord[] {
+  if (!existsSync(sessionsDir())) return []
+  const out: SessionRecord[] = []
+  for (const f of readdirSync(sessionsDir()).filter((f) => f.endsWith('.json'))) {
+    try {
+      out.push({ kind: 'live', ...JSON.parse(readFileSync(join(sessionsDir(), f), 'utf8')) })
+    } catch {
+      // skip a corrupt file rather than hide every session
+    }
+  }
+  return out.sort((a, b) => b.startedAt - a.startedAt)
+}

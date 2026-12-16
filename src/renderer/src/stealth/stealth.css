@@ -1,0 +1,43 @@
+/* High-contrast test pattern. This page is the one surface that is meant to be captured. */
+.checker {
+  height: 100%;
+  background-color: var(--bg-base);
+  background-image: repeating-conic-gradient(var(--text-primary) 0 25%, var(--bg-base) 0 50%);
+  background-size: 64px 64px;
+  padding: var(--s-32);
+  display: flex;
+  align-items: flex-end;
+}
+
+.report {
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-16);
+  padding: var(--s-24);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-card);
+  box-shadow: 0 0 0 1px var(--outer-stroke);
+}
+.report h1 {
+  font-size: var(--fs-18);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.shot {
+  position: relative;
+  width: 472px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.shot img {
+  display: block;
+  width: 100%;
+}
+.mark {
+  position: absolute;
+  border: 1px solid var(--accent);
+}

@@ -1,0 +1,39 @@
+{
+  "name": "interview-copilot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Personal local interview copilot: local Whisper + Claude Code CLI + capture-excluded overlay.",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "test": "node --test src/shared/shared.test.ts",
+    "typecheck": "tsc --noEmit",
+    "selftest": "electron-vite build && electron . --selftest",
+    "selftest:ocr": "electron-vite build && electron . --selftest=ocr",
+    "icons": "node scripts/make-icons.mjs",
+    "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/make-shortcut.ps1",
+    "setup:stt": "powershell -ExecutionPolicy Bypass -File sidecar/setup.ps1"
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.93.0",
+    "mammoth": "^1.13.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^4.6.1",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-vite": "^6.0.0",
+    "geist": "^1.10.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
