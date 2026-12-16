@@ -50,6 +50,8 @@ export interface Settings {
   companionToken: string
   /** The built-in stealth test has passed on this machine (for the Get started checklist). */
   stealthPassed: boolean
+  /** Overlay and code sidebar opacity when the mouse is not over them, 0.4 to 1. */
+  overlayOpacity: number
 }
 
 export interface Answer {
@@ -75,4 +77,6 @@ export interface OverlayState {
   /** One-line inline status (setup problems, model loading). */
   notice: string
   noticeLevel: 'info' | 'error'
+  /** Resting opacity; the overlay is solid while hovered. */
+  opacity: number
 }

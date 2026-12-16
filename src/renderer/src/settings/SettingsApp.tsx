@@ -478,6 +478,21 @@ function Answers({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void 
           <span className="meta">{s.autoCapture ? 'On' : 'Off'}</span>
         </div>
       </Field>
+      <Field label="Overlay see-through" hint="How solid the overlay and code panel look while the mouse is elsewhere, so you can see the meeting behind them. They turn fully solid when you point at them.">
+        <div className="row">
+          <input
+            type="range"
+            className="range"
+            min={40}
+            max={100}
+            step={5}
+            value={Math.round(s.overlayOpacity * 100)}
+            onChange={(e) => set({ overlayOpacity: Number(e.target.value) / 100 })}
+            aria-label="Overlay opacity"
+          />
+          <span className="meta range-value">{Math.round(s.overlayOpacity * 100)}%</span>
+        </div>
+      </Field>
       <Field label="Answer language">
         <select value={s.answerLanguage} onChange={(e) => set({ answerLanguage: e.target.value })}>
           {LANGS.map((l) => (

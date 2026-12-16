@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   companion: false,
   companionToken: '',
   stealthPassed: false,
+  overlayOpacity: 0.7,
 }
 
 interface Data {

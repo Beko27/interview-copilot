@@ -269,6 +269,15 @@ select option {
 .list-row span:first-child {
   flex: 1;
 }
+.range {
+  width: 240px;
+  accent-color: var(--accent);
+}
+.range-value {
+  min-width: 40px;
+  font-family: var(--font-mono);
+}
+
 .row-chev {
   flex: none;
   color: var(--text-tertiary);

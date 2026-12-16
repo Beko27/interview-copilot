@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { EyeOff, GripHorizontal, Keyboard, ScanText, Settings2 } from 'lucide-react'
 import type { OverlayState, Status } from '../../../shared/types'
@@ -71,7 +71,7 @@ export function Overlay() {
   }
 
   return (
-    <div className="root">
+    <div className="root" style={{ '--rest-opacity': s.opacity } as CSSProperties}>
       <section className="panel">
         <header className="topbar">
           <GripHorizontal size={16} strokeWidth={1.5} className="grip" />

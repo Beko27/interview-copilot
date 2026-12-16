@@ -17,6 +17,13 @@
   border-radius: var(--r-window);
   box-shadow: 0 0 0 1px var(--outer-stroke);
   overflow: hidden;
+  opacity: var(--rest-opacity, 1);
+  transition: opacity var(--dur) var(--ease);
+}
+/* Solid while the mouse is over the overlay, so the answer is easy to read. */
+.root:hover .panel,
+.root:hover .sidebar {
+  opacity: 1;
 }
 
 /* ---------- top bar */

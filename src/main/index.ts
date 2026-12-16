@@ -85,6 +85,7 @@ const state: OverlayState = {
   goalName: '',
   notice: '',
   noticeLevel: 'info',
+  opacity: 1,
 }
 
 let turns: Turn[] = []
@@ -507,6 +508,10 @@ async function runStealthTest() {
   win.moveTop()
   overlay.showInactive()
   overlay.moveTop()
+  // A see-through overlay would let the checkerboard show in the capture and fake a pass: measure it solid.
+  const resting = state.opacity
+  state.opacity = 1
+  push()
   await new Promise((r) => setTimeout(r, 900))
 
   const { width, height } = disp.size
@@ -516,6 +521,8 @@ async function runStealthTest() {
   })
   const src = sources.find((s) => s.display_id === String(disp.id)) ?? sources[0]
   const img = src.thumbnail
+  state.opacity = resting
+  push()
   const k = img.getSize().width / width
   const inset = 16
   const toImg = (x: number, y: number, w: number, h: number) => ({
@@ -872,8 +879,10 @@ function settingsPayload() {
 
 function applySettings(patch: Partial<Settings>) {
   const before = { ...store.getSettings() }
+  if (patch.overlayOpacity !== undefined) patch.overlayOpacity = Math.min(1, Math.max(0.4, Number(patch.overlayOpacity) || 1))
   const s = store.setSettings(patch)
   state.shape = s.shape
+  state.opacity = s.overlayOpacity
   state.goalName = store.activeGoal()?.name ?? ''
   if (s.whisperModel !== before.whisperModel || s.language !== before.language) stt.start(s.whisperModel, s.language)
   if (s.claudeModel !== before.claudeModel || s.activeGoalId !== before.activeGoalId || s.claudePath !== before.claudePath) restartClaude()
@@ -1040,6 +1049,7 @@ app.whenReady().then(() => {
   app.setAppUserModelId('local.interview-copilot')
   const s = store.load().settings
   state.shape = s.shape
+  state.opacity = s.overlayOpacity
   state.goalName = store.activeGoal()?.name ?? ''
 
   // System audio: Chromium's WASAPI loopback on Windows. macOS needs a virtual device (see README).
