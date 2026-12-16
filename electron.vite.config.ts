@@ -15,6 +15,7 @@ export default defineConfig({
           stealth: resolve(__dirname, 'src/renderer/stealth.html'),
           practice: resolve(__dirname, 'src/renderer/practice.html'),
           region: resolve(__dirname, 'src/renderer/region.html'),
+          history: resolve(__dirname, 'src/renderer/history.html'),
         },
       },
     },

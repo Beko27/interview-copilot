@@ -133,8 +133,6 @@ textarea {
   padding: var(--s-8) var(--s-12);
   resize: vertical;
   line-height: 1.5;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-default) transparent;
 }
 input::placeholder,
 textarea::placeholder {

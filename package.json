@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "selftest": "electron-vite build && electron . --selftest",
     "selftest:ocr": "electron-vite build && electron . --selftest=ocr",
+    "selftest:history": "electron-vite build && electron . --selftest=history",
     "icons": "node scripts/make-icons.mjs",
     "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/make-shortcut.ps1",
     "setup:stt": "powershell -ExecutionPolicy Bypass -File sidecar/setup.ps1"

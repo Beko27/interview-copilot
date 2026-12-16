@@ -63,9 +63,14 @@ export function SettingsApp() {
                 </button>
               ))}
               {g.section === 'Workspace' && (
-                <button className="side-item" onClick={() => api.invoke('practice:open')}>
-                  Practice and debriefs
-                </button>
+                <>
+                  <button className="side-item" onClick={() => api.invoke('practice:open')}>
+                    Practice and debriefs
+                  </button>
+                  <button className="side-item" onClick={() => api.invoke('history:open')}>
+                    History
+                  </button>
+                </>
               )}
             </div>
           ))}

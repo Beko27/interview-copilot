@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Answer, Goal, Settings, Turn } from '../shared/types'
 
@@ -88,6 +88,24 @@ export interface SessionRecord {
 export function saveSession(s: SessionRecord) {
   if (!existsSync(sessionsDir())) mkdirSync(sessionsDir(), { recursive: true })
   writeFileSync(join(sessionsDir(), `${s.id}.json`), JSON.stringify(s, null, 2))
+}
+
+// Ids come from the renderer; only plain file-name characters may reach the file system.
+const sessionFile = (id: string) => {
+  if (!/^[\w.-]+$/.test(id)) throw new Error('bad session id')
+  return join(sessionsDir(), `${id}.json`)
+}
+
+export function getSession(id: string): SessionRecord | null {
+  try {
+    return { kind: 'live', ...JSON.parse(readFileSync(sessionFile(id), 'utf8')) }
+  } catch {
+    return null
+  }
+}
+
+export function deleteSession(id: string) {
+  rmSync(sessionFile(id), { force: true })
 }
 
 /** All saved sessions, newest first. */

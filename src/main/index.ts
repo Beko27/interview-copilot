@@ -176,6 +176,7 @@ async function answer(question: string, opts: { variant?: boolean; next?: boolea
     shape: qtype === 'coding' ? 'code' : s.shape,
     text: '',
     done: false,
+    t: Date.now(),
   }
   const newTurns = turns.slice(answered)
   answered = turns.length
@@ -398,6 +399,28 @@ function openPractice() {
   loadPage(practiceWin, 'practice')
 }
 
+let historyWin: BrowserWindow | null = null
+
+function openHistory() {
+  if (historyWin && !historyWin.isDestroyed()) return historyWin.show()
+  historyWin = new BrowserWindow({
+    width: 1040,
+    height: 720,
+    minWidth: 760,
+    minHeight: 520,
+    backgroundColor: '#09090B',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#09090B', symbolColor: '#A1A1AA', height: 48 },
+    icon: join(resources(), 'icon.png'),
+    show: false,
+    webPreferences: { preload: preload() },
+  })
+  historyWin.setContentProtection(true) // full transcripts: keep them out of screen shares
+  historyWin.once('ready-to-show', () => historyWin?.show())
+  historyWin.on('closed', () => (historyWin = null))
+  loadPage(historyWin, 'history')
+}
+
 function practicePayload() {
   return {
     state: practice.state,
@@ -553,6 +576,48 @@ async function ocrSelfTest() {
   } catch (e) {
     log('FAILED', String((e as Error).stack ?? e))
   }
+  app.quit()
+}
+
+/** --selftest=history: render a sample session, check id validation, clean up. No Claude calls. */
+async function historySelfTest() {
+  const id = 'selftest-history'
+  try {
+    const t = Date.now() - 600000
+    store.saveSession({
+      id,
+      kind: 'live',
+      startedAt: t,
+      goalName: 'Sample goal',
+      turns: [
+        { speaker: 'interviewer', text: 'Thanks for joining. Can you walk me through how you handle an escalation?', t: t + 1000 },
+        { speaker: 'me', text: 'Sure. I first make sure I have reproduction steps and the account details.', t: t + 9000 },
+        { speaker: 'interviewer', text: 'And how do you keep the customer updated?', t: t + 30000 },
+      ],
+      answers: [
+        { id: 1, question: 'Walk me through how you handle an escalation', qtype: 'behavioral', shape: 'concise', done: true, t: t + 2000, text: '- Reproduce and document first\n- Hand off with full notes\n---\nI make sure the next team never has to ask me for basics.' },
+      ],
+      debrief: 'WHAT WORKED\n- Clear process\nNEXT STEP\nAdd one real number to each story.\nSTOOD OUT\n- Calm tone',
+    })
+    log('get', Boolean(store.getSession(id)))
+    let rejected = false
+    try {
+      store.deleteSession('../data')
+    } catch {
+      rejected = true
+    }
+    log('path id rejected', rejected)
+    openHistory()
+    await until(() => Boolean(historyWin?.isVisible()), 10000)
+    await wait(1200)
+    const png = join(app.getPath('userData'), 'selftest-history.png')
+    writeFileSync(png, (await historyWin!.webContents.capturePage()).toPNG())
+    log('history png', png)
+  } catch (e) {
+    log('FAILED', String((e as Error).stack ?? e))
+  }
+  store.deleteSession(id)
+  log('cleanup', !store.getSession(id))
   app.quit()
 }
 
@@ -731,6 +796,23 @@ function registerIpc() {
   ipcMain.handle('solve:screen', () => solveScreen())
   ipcMain.handle('solve:region', () => pickRegion())
   ipcMain.handle('region:done', (_e, rect) => regionDone(rect))
+  ipcMain.handle('history:open', () => openHistory())
+  ipcMain.handle('history:list', () =>
+    store.readSessions().map((s) => ({
+      id: s.id,
+      kind: s.kind,
+      startedAt: s.startedAt,
+      goalName: s.goalName,
+      turns: s.turns.length,
+      answers: s.answers.length,
+      hasDebrief: Boolean(s.debrief),
+    }))
+  )
+  ipcMain.handle('history:get', (_e, id: string) => {
+    const s = store.getSession(id)
+    return s && { ...s, debrief: s.debrief ? parseDebrief(s.debrief) : null }
+  })
+  ipcMain.handle('history:delete', (_e, id: string) => store.deleteSession(id))
   ipcMain.handle('practice:open', () => openPractice())
   ipcMain.handle('practice:get', () => practicePayload())
   ipcMain.handle('practice:start', async () => {
@@ -756,6 +838,7 @@ function buildTray() {
       { label: 'Show / hide overlay', accelerator: 'CommandOrControl+Shift+H', click: panic },
       { type: 'separator' },
       { label: 'Practice interview', click: openPractice },
+      { label: 'History', click: openHistory },
       { label: 'Settings', click: openSettings },
       { label: 'Stealth test', click: runStealthTest },
       { type: 'separator' },
@@ -805,6 +888,10 @@ app.whenReady().then(() => {
   }
   if (process.argv.includes('--selftest=ocr')) {
     void ocrSelfTest()
+    return
+  }
+  if (process.argv.includes('--selftest=history')) {
+    void historySelfTest()
     return
   }
   if (!store.getGoals().length) openSettings()

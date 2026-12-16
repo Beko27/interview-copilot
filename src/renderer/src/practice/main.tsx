@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import type { Debrief } from '../../../shared/debrief'
 import { api } from '../api'
 import { startCapture, stopCapture } from '../audio'
+import { DebriefView, fmtDate } from '../DebriefView'
 import '../tokens.css'
 import '../settings/settings.css'
 import '../overlay/overlay.css'
@@ -36,8 +37,6 @@ interface Payload {
 }
 
 const enter = { initial: { opacity: 0, y: 4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 4 }, transition: { duration: 0.18, ease: [0.2, 0, 0, 1] as const } }
-const fmtDate = (t: number) =>
-  new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 function App() {
   const [p, setP] = useState<Payload | null>(null)
@@ -218,44 +217,6 @@ function App() {
         </main>
       </div>
     </div>
-  )
-}
-
-function DebriefView({ d }: { d: Debrief }) {
-  return (
-    <div className="debrief">
-      {d.next && (
-        <section className="card">
-          <div className="label">Next step</div>
-          <p className="next">{d.next}</p>
-        </section>
-      )}
-      {d.worked.length > 0 && (
-        <section>
-          <div className="label">What worked</div>
-          <Bullets items={d.worked} />
-        </section>
-      )}
-      {d.stoodOut.length > 0 && (
-        <section>
-          <div className="label">What stood out</div>
-          <Bullets items={d.stoodOut} />
-        </section>
-      )}
-    </div>
-  )
-}
-
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="dbullets">
-      {items.map((t, i) => (
-        <li key={i}>
-          <span className="sq sq-13" />
-          <span>{t}</span>
-        </li>
-      ))}
-    </ul>
   )
 }
 

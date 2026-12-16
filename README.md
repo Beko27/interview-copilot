@@ -61,7 +61,7 @@ overlay (capture-excluded, non-activating) ◄── streamed tokens ◄── w
    npm run shortcut
    ```
 
-`npm run selftest` checks everything end to end and quits. It checks Claude found, Whisper ready, stealth excluded, a negative control with protection off, loopback and mic capture, a real answer and a coding answer with first-token timings, a live debrief, and a two-question practice with its debrief. It saves screenshots under `%APPDATA%\interview-copilot\` and deletes the sessions it created. It uses about 7 Claude messages from your plan. `npm run selftest:ocr` shows a fake HackerRank page and tests screen solve and region solve (2 messages).
+`npm run selftest` checks everything end to end and quits. It checks Claude found, Whisper ready, stealth excluded, a negative control with protection off, loopback and mic capture, a real answer and a coding answer with first-token timings, a live debrief, and a two-question practice with its debrief. It saves screenshots under `%APPDATA%\interview-copilot\` and deletes the sessions it created. It uses about 7 Claude messages from your plan. `npm run selftest:ocr` shows a fake HackerRank page and tests screen solve and region solve (2 messages). `npm run selftest:history` renders a sample session and checks path validation (no Claude calls).
 
 ## Setup (macOS)
 
@@ -90,7 +90,11 @@ Overlay: key points first, with **Show full answer** below. Hover the card for C
 
 **Stealth test** (Settings → Stealth, or tray): fills the screen with a checkerboard, captures it the way a share does, and checks the overlay's area. Before a real interview, also share your screen in a test meeting and look.
 
-Sessions (transcript and answers) are saved as JSON in `%APPDATA%\interview-copilot\sessions\`.
+Sessions (transcript, answers and debrief) are saved as JSON in `%APPDATA%\interview-copilot\sessions\`.
+
+### History
+
+Tray → **History** (or Settings → History) lists every live and practice session, newest first. A session shows its debrief, then the full transcript: Interviewer lines are marked in the accent color, and each suggested answer appears at the moment it was generated, with key points, the full answer and any code. **Delete** asks for a second click and removes that session's file. The History window is capture-excluded like Settings.
 
 ### Screen solve (coding)
 
@@ -136,7 +140,6 @@ resources/       icon.png (1024), tray.png, icon.ico, ocr.ps1 (Windows OCR helpe
 
 ## Follow-up tasks (not built yet)
 
-1. **Full history**: the Practice window lists debriefs; add transcript and answer views for every saved session.
-2. **Companion panel**: a read-only LAN page (http + WebSocket on a random port, with a token in the URL) that mirrors the status, question and answer card, with a disconnected banner.
-3. **Pluggable cloud STT** (Deepgram, Soniox) behind the `Stt` interface, with keys stored through Electron `safeStorage`.
-4. Overlay width resize (360–560 px), macOS audio routing, and a packaged installer (electron-builder).
+1. **Companion panel**: a read-only LAN page (http + WebSocket on a random port, with a token in the URL) that mirrors the status, question and answer card, with a disconnected banner.
+2. **Pluggable cloud STT** (Deepgram, Soniox) behind the `Stt` interface, with keys stored through Electron `safeStorage`.
+3. Overlay width resize (360–560 px), macOS audio routing, and a packaged installer (electron-builder).

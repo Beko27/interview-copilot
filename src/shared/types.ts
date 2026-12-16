@@ -54,6 +54,8 @@ export interface Answer {
   text: string
   done: boolean
   error?: string
+  /** When the answer started; places it in the transcript in History. */
+  t?: number
 }
 
 export interface OverlayState {
