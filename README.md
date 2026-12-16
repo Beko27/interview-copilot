@@ -87,6 +87,9 @@ Not tested yet. The code paths exist; known gaps:
 | `Ctrl+Shift+N` | What to say next (conversation stalled) |
 | `Ctrl+Shift+S` | Cycle answer shape: concise, bulleted, STAR, code |
 | `Ctrl+Shift+H` | Panic: hide / show the overlay instantly |
+| `Ctrl+Shift+/` | Show / hide the full shortcut list on the overlay |
+
+The overlay footer always shows the four main keys as key caps, the empty overlay lists them, the keyboard button opens the full list, and the tray menu shows each item's shortcut. The list lives in `src/shared/hotkeys.ts`, so every place stays in sync.
 
 Overlay: key points first, with **Show full answer** below. Hover the card for Copy and Regenerate. Coding questions open the code sidebar. Drag the bottom edge to resize. Tray icon: start/stop, answer now, hide, settings, stealth test, quit.
 

@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Plus, X } from 'lucide-react'
 import { LENGTHS, SHAPES, type Goal, type Settings } from '../../../shared/types'
+import { HOTKEYS } from '../../../shared/hotkeys'
 import { api, mod } from '../api'
+import { Kbd } from '../Kbd'
 
 interface Payload {
   settings: Settings
@@ -333,21 +335,12 @@ function Answers({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void 
       </Field>
       <div className="hotkeys">
         <div className="label">Hotkeys</div>
-        {[
-          ['1', 'Start / stop listening'],
-          ['↵', 'Answer the last question now'],
-          ['2', 'Solve the coding problem on screen'],
-          ['3', 'Solve a selected region of the screen'],
-          ['N', 'What to say next'],
-          ['S', 'Cycle answer shape'],
-          ['H', 'Hide / show overlay (panic)'],
-        ].map(([k, d]) => (
-          <div key={k} className="hotkey-row">
+        {HOTKEYS.map((h) => (
+          <div key={h.id} className="hotkey-row">
             <span className="kbd">
-              {mod}
-              {k}
+              <Kbd k={h.cap} />
             </span>
-            <span>{d}</span>
+            <span>{h.desc}</span>
           </div>
         ))}
       </div>

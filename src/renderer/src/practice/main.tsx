@@ -184,7 +184,7 @@ function App() {
 
                 <div className="row actions">
                   <button className="btn btn-primary" disabled={s.phase !== 'answering'} onClick={next}>
-                    Next question
+                    Next question <kbd className="btn-kbd">Enter</kbd>
                   </button>
                   <button className="btn" onClick={() => api.invoke('practice:end')}>
                     End and debrief

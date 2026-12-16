@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { EyeOff, GripHorizontal, ScanText, Settings2 } from 'lucide-react'
+import { EyeOff, GripHorizontal, Keyboard, ScanText, Settings2 } from 'lucide-react'
 import type { OverlayState, Status } from '../../../shared/types'
 import { parseAnswer } from '../../../shared/answer'
+import { HOTKEYS } from '../../../shared/hotkeys'
 import { api, mod } from '../api'
+import { Kbd } from '../Kbd'
 import { CodeSidebar } from './CodeSidebar'
 import { StreamText } from './StreamText'
 
@@ -31,11 +33,20 @@ export function Overlay() {
   const [expanded, setExpanded] = useState(false)
   const [closedCodeFor, setClosedCodeFor] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [keys, setKeys] = useState(false)
 
   useEffect(() => {
     api.invoke('state:get').then(setS)
-    return api.on('state', setS)
+    const offKeys = api.on('overlay:keys', () => setKeys((v) => !v))
+    const offState = api.on('state', setS)
+    return () => {
+      offKeys()
+      offState()
+    }
   }, [])
+
+  // A new answer takes the space back from the shortcut list.
+  useEffect(() => setKeys(false), [s?.answer?.id])
 
   const answerId = s?.answer?.id ?? 0
   useEffect(() => setExpanded(false), [answerId])
@@ -69,6 +80,9 @@ export function Overlay() {
             <button className="icon-btn" onClick={() => api.invoke('solve:screen')} title={`Solve screen (${mod}2), region (${mod}3)`}>
               <ScanText size={16} strokeWidth={1.5} />
             </button>
+            <button className={`icon-btn ${keys ? 'active' : ''}`} onClick={() => setKeys((v) => !v)} title={`Keyboard shortcuts (${mod}/)`}>
+              <Keyboard size={16} strokeWidth={1.5} />
+            </button>
             <button className="icon-btn" onClick={() => api.invoke('open:settings')} title="Settings">
               <Settings2 size={16} strokeWidth={1.5} />
             </button>
@@ -84,9 +98,27 @@ export function Overlay() {
 
         <div className="body scroll">
           <AnimatePresence mode="wait">
-            {!a ? (
+            {keys ? (
+              <motion.div key="keys" className="keys" {...enter}>
+                <div className="label">Keyboard shortcuts · work from any app</div>
+                {HOTKEYS.map((h) => (
+                  <div key={h.id} className="keys-row">
+                    <Kbd k={h.cap} />
+                    <span>{h.desc}</span>
+                  </div>
+                ))}
+              </motion.div>
+            ) : !a ? (
               <motion.div key="empty" className="empty" {...enter}>
-                <div>{s.listening ? 'Waiting for a question' : `Press ${mod}1 to start listening`}</div>
+                <div>{s.listening ? 'Waiting for a question' : 'Press the keys below to start listening'}</div>
+                <div className="empty-keys">
+                  {HOTKEYS.filter((h) => h.top || h.id === 'keys').map((h) => (
+                    <div key={h.id} className="keys-row">
+                      <Kbd k={h.cap} />
+                      <span>{h.id === 'keys' ? 'All shortcuts' : h.desc}</span>
+                    </div>
+                  ))}
+                </div>
                 <div className="empty-sub">{s.goalName ? `Goal: ${s.goalName}` : 'No goal selected. Add your resume in settings.'}</div>
               </motion.div>
             ) : (
@@ -147,7 +179,13 @@ export function Overlay() {
 
         <footer className="footer">
           <span className="hints">
-            {mod}1 listen&nbsp;&nbsp;{mod}2 solve&nbsp;&nbsp;{mod}H hide
+            <Kbd />
+            {HOTKEYS.filter((h) => h.top).map((h) => (
+              <span key={h.id} className="hint">
+                <kbd>{h.cap}</kbd>
+                {h.short}
+              </span>
+            ))}
           </span>
           <span className="chip">{a?.shape ?? s.shape}</span>
         </footer>

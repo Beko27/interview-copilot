@@ -3,6 +3,13 @@
   max-width: 640px;
 }
 
+.btn-kbd {
+  margin-left: var(--s-8);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: inherit;
+}
+
 .side .side-item-2 {
   display: flex;
   justify-content: space-between;

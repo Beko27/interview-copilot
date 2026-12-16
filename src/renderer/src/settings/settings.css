@@ -354,8 +354,5 @@ select option {
   color: var(--text-secondary);
 }
 .kbd {
-  min-width: 72px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  color: var(--text-tertiary);
+  min-width: 88px;
 }

@@ -19,6 +19,7 @@ import { basename, join } from 'node:path'
 import { parseAnswer } from '../shared/answer'
 import { DEBRIEF_FORMAT, parseDebrief } from '../shared/debrief'
 import { classify, isNoise, isQuestion, looksLikeCodingScreen } from '../shared/detect'
+import { HOTKEYS, accel, type HotkeyId } from '../shared/hotkeys'
 import { SHAPES, type Answer, type Goal, type OverlayState, type Settings, type Speaker, type Turn } from '../shared/types'
 import QRCode from 'qrcode'
 import { ClaudeSession, SETUP_URL, apiKeyInEnv, cliEnv, findClaude } from './claude'
@@ -617,6 +618,35 @@ async function ocrSelfTest() {
   app.quit()
 }
 
+/** --selftest=ui: overlay screenshots (empty state, shortcut list, answer footer). No Claude, Whisper or data writes. */
+async function uiSelfTest() {
+  const shot = async (name: string) => {
+    await wait(700)
+    const png = join(app.getPath('userData'), `selftest-ui-${name}.png`)
+    writeFileSync(png, (await overlay.webContents.capturePage()).toPNG())
+    log(name, png)
+  }
+  try {
+    overlay.setSize(OVERLAY_W, 440)
+    overlay.showInactive()
+    if (overlay.webContents.isLoading()) await new Promise((r) => overlay.webContents.once('did-finish-load', r))
+    await wait(1500)
+    state.goalName = 'Sample goal'
+    push()
+    await shot('empty')
+    toggleKeys()
+    await shot('keys')
+    toggleKeys()
+    state.status = 'answering'
+    state.answer = { id: 1, question: 'How do you handle an angry customer?', qtype: 'behavioral', shape: 'concise', done: true, t: Date.now(), text: '- Listen first, then restate the problem\n- Give a clear next step and a time\n---\nI let them finish.' }
+    push()
+    await shot('answer')
+  } catch (e) {
+    log('FAILED', String((e as Error).stack ?? e))
+  }
+  app.quit()
+}
+
 /** --selftest=companion: token check, live SSE update, phone-size screenshot. No Claude calls. */
 async function companionSelfTest() {
   try {
@@ -925,11 +955,14 @@ function buildTray() {
   tray.setToolTip('Interview Copilot')
   const menu = () =>
     Menu.buildFromTemplate([
-      { label: state.listening ? 'Stop listening' : 'Start listening', accelerator: 'CommandOrControl+Shift+1', click: () => toggleListening() },
-      { label: 'Answer now', accelerator: 'CommandOrControl+Shift+Enter', click: () => answer(recentQuestion()) },
-      { label: 'Solve screen', accelerator: 'CommandOrControl+Shift+2', click: () => solveScreen() },
-      { label: 'Solve a region', accelerator: 'CommandOrControl+Shift+3', click: () => pickRegion() },
-      { label: 'Show / hide overlay', accelerator: 'CommandOrControl+Shift+H', click: panic },
+      { label: state.listening ? 'Stop listening' : 'Start listening', accelerator: accel('listen'), click: () => toggleListening() },
+      { label: 'Answer now', accelerator: accel('answer'), click: () => answer(recentQuestion()) },
+      { label: 'What to say next', accelerator: accel('next'), click: () => answer('', { next: true }) },
+      { label: 'Solve screen', accelerator: accel('solve'), click: () => solveScreen() },
+      { label: 'Solve a region', accelerator: accel('region'), click: () => pickRegion() },
+      { label: `Answer shape: ${state.shape} (cycle)`, accelerator: accel('shape'), click: cycleShape },
+      { label: 'Show / hide overlay', accelerator: accel('hide'), click: panic },
+      { label: 'Keyboard shortcuts', accelerator: accel('keys'), click: toggleKeys },
       { type: 'separator' },
       { label: 'Practice interview', click: openPractice },
       { label: 'History', click: openHistory },
@@ -942,21 +975,29 @@ function buildTray() {
   tray.on('right-click', () => tray.popUpContextMenu(menu()))
 }
 
+const toggleKeys = () => {
+  if (!overlay.isVisible()) overlay.showInactive()
+  overlay.webContents.send('overlay:keys')
+}
+
 function registerHotkeys() {
-  const keys: [string, () => void][] = [
-    ['CommandOrControl+Shift+1', () => void toggleListening()],
-    ['CommandOrControl+Shift+Enter', () => answer(recentQuestion())],
-    ['CommandOrControl+Shift+2', () => solveScreen()],
-    ['CommandOrControl+Shift+3', () => pickRegion()],
-    ['CommandOrControl+Shift+N', () => answer('', { next: true })],
-    ['CommandOrControl+Shift+S', cycleShape],
-    ['CommandOrControl+Shift+H', panic],
-  ]
+  const actions: Record<HotkeyId, () => void> = {
+    listen: () => void toggleListening(),
+    answer: () => answer(recentQuestion()),
+    solve: () => solveScreen(),
+    region: () => pickRegion(),
+    next: () => answer('', { next: true }),
+    shape: cycleShape,
+    hide: panic,
+    keys: toggleKeys,
+  }
+  const keys = HOTKEYS.map((h) => [accel(h.id), actions[h.id]] as const)
   const failed = keys.filter(([k, fn]) => !globalShortcut.register(k, fn)).map(([k]) => k)
   if (failed.length) notice(`Hotkey taken by another app: ${failed.join(', ')}`, 'error', 8000)
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+// The UI selftest may run beside the user's open copy; it starts no tray, hotkeys, Whisper or Claude.
+if (!process.argv.includes('--selftest=ui') && !app.requestSingleInstanceLock()) app.quit()
 
 app.whenReady().then(() => {
   app.setAppUserModelId('local.interview-copilot')
@@ -971,6 +1012,10 @@ app.whenReady().then(() => {
 
   registerIpc()
   createOverlay()
+  if (process.argv.includes('--selftest=ui')) {
+    void uiSelfTest() // before tray, hotkeys, Whisper and Claude: safe next to a running copy
+    return
+  }
   buildTray()
   registerHotkeys()
   stt.start(s.whisperModel, s.language)

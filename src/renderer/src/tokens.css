@@ -89,6 +89,29 @@ button {
   cursor: pointer;
 }
 
+/* Key caps */
+.kbd-group {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+kbd {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-default);
+  border-bottom-width: 2px;
+  border-radius: var(--r-chip);
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: var(--fs-10);
+  line-height: 1;
+  color: var(--text-primary);
+}
+
 /* Scrollbars everywhere: thin neutral thumb, no track, no arrow buttons. */
 .scroll {
   overflow-y: auto;

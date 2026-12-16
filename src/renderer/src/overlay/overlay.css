@@ -118,7 +118,36 @@
 .empty-sub {
   font-size: var(--fs-12);
   color: var(--text-disabled);
-  margin-top: var(--s-4);
+  margin-top: var(--s-12);
+}
+.empty-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  margin-top: var(--s-12);
+}
+
+/* ---------- shortcut list */
+.keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  padding: var(--s-4);
+}
+.keys .label {
+  margin-bottom: var(--s-4);
+}
+.keys-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: center;
+  gap: var(--s-8);
+  font-size: var(--fs-12);
+  color: var(--text-secondary);
+}
+.icon-btn.active {
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .card {
@@ -225,7 +254,7 @@
 
 /* ---------- footer */
 .footer {
-  height: 32px;
+  height: 36px;
   flex: none;
   display: flex;
   align-items: center;
@@ -234,10 +263,21 @@
   border-top: 1px solid var(--border-subtle);
 }
 .hints {
+  display: flex;
+  align-items: center;
+  gap: var(--s-8);
   font-family: var(--font-mono);
   font-size: var(--fs-10);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   white-space: nowrap;
+}
+.footer .chip {
+  margin-left: var(--s-8);
+}
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-4);
 }
 .chip {
   padding: 3px 6px;
