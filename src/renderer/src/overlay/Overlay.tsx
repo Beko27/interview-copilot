@@ -21,9 +21,9 @@ const DOT: Record<Status, string> = {
 
 function StatusPill({ status }: { status: Status }) {
   return (
-    <button className="pill" onClick={() => api.invoke('overlay:listen')} title="Start / stop listening">
+    <button className="pill" onClick={() => api.invoke('overlay:listen')} title={`Click or press ${mod}1 to ${status === 'idle' ? 'start' : 'stop'} listening`}>
       <motion.span className={`dot dot-${status}`} animate={{ backgroundColor: DOT[status] }} transition={{ duration: 0.2 }} />
-      {status}
+      {status === 'idle' ? 'not listening' : status}
     </button>
   )
 }

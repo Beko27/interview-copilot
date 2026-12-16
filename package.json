@@ -13,6 +13,7 @@
     "selftest": "electron-vite build && electron . --selftest",
     "selftest:ocr": "electron-vite build && electron . --selftest=ocr",
     "selftest:history": "electron-vite build && electron . --selftest=history",
+    "selftest:ui": "electron-vite build && electron . --selftest=ui",
     "selftest:companion": "electron-vite build && electron . --selftest=companion",
     "icons": "node scripts/make-icons.mjs",
     "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/make-shortcut.ps1",

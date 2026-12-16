@@ -130,10 +130,14 @@ function App() {
               </motion.div>
             ) : s.phase === 'idle' ? (
               <motion.div key="idle" className="stack" {...enter}>
-                <p className="lead">
-                  Claude plays the interviewer{p.goalName ? ` for ${p.goalName}` : ''}. Answer out loud; your microphone is transcribed on this machine. Press Enter or
-                  Next question when you finish an answer.
-                </p>
+                <p className="lead">Claude plays the interviewer{p.goalName ? ` for ${p.goalName}` : ''} and asks one question at a time.</p>
+                <ol className="howto">
+                  <li>Press Start practice. Put headphones on so the mic only hears you.</li>
+                  <li>Answer each question out loud, as in a real interview.</li>
+                  <li>
+                    Press <kbd>Enter</kbd> for the next question. Press End and debrief when you're done to get feedback.
+                  </li>
+                </ol>
                 {p.focus && (
                   <div className="focus">
                     <div className="label">Focus from your last debrief</div>
@@ -147,7 +151,7 @@ function App() {
                   <button className={`switch ${readAloud ? 'on' : ''}`} onClick={() => setReadAloud(!readAloud)} role="switch" aria-checked={readAloud}>
                     <i />
                   </button>
-                  <span className="meta">Read questions aloud</span>
+                  <span className="meta">{readAloud ? 'Questions are read aloud' : 'Questions are shown as text only'}</span>
                 </div>
                 {s.error && <div className="inline-msg bad">{s.error}</div>}
               </motion.div>

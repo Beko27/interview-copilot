@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   claudePath: '',
   companion: false,
   companionToken: '',
+  stealthPassed: false,
 }
 
 interface Data {

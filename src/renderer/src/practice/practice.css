@@ -3,6 +3,20 @@
   max-width: 640px;
 }
 
+.howto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  padding-left: var(--s-20);
+  font-size: var(--fs-13);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.howto li::marker {
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+
 .btn-kbd {
   margin-left: var(--s-8);
   background: transparent;

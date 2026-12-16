@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Plus, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { LENGTHS, SHAPES, type Goal, type Settings } from '../../../shared/types'
 import { HOTKEYS } from '../../../shared/hotkeys'
 import { api, mod } from '../api'
@@ -13,12 +13,19 @@ interface Payload {
   apiKeyWarning: boolean
   sttReady: boolean
   sttInstalled: boolean
+  practiceDone: boolean
 }
 
-type Page = 'goals' | 'answers' | 'phone' | 'speech' | 'claude' | 'stealth'
+type Page = 'start' | 'goals' | 'answers' | 'phone' | 'speech' | 'claude' | 'stealth'
 
 const NAV: { section: string; items: [Page, string][] }[] = [
-  { section: 'Workspace', items: [['goals', 'Goals']] },
+  {
+    section: 'Workspace',
+    items: [
+      ['start', 'Get started'],
+      ['goals', 'Goals'],
+    ],
+  },
   {
     section: 'Answers',
     items: [
@@ -37,6 +44,7 @@ const NAV: { section: string; items: [Page, string][] }[] = [
 ]
 
 const TITLES: Record<Page, string> = {
+  start: 'Get started',
   goals: 'Goals',
   answers: 'Answer style',
   phone: 'Phone panel',
@@ -47,13 +55,20 @@ const TITLES: Record<Page, string> = {
 
 export function SettingsApp() {
   const [p, setP] = useState<Payload | null>(null)
-  const [page, setPage] = useState<Page>('goals')
+  const [page, setPage] = useState<Page | null>(null)
 
   useEffect(() => {
-    api.invoke('settings:get').then(setP)
+    const load = () =>
+      api.invoke('settings:get').then((x: Payload) => {
+        setP(x)
+        setPage((cur) => cur ?? (setupSteps(x).every((s) => s.done) ? 'goals' : 'start'))
+      })
+    load()
+    window.addEventListener('focus', load) // a practice or stealth test done in another window ticks the checklist
+    return () => window.removeEventListener('focus', load)
   }, [])
 
-  if (!p) return null
+  if (!p || !page) return null
   const set = async (patch: Partial<Settings>) => setP(await api.invoke('settings:set', patch))
 
   return (
@@ -73,11 +88,13 @@ export function SettingsApp() {
               ))}
               {g.section === 'Workspace' && (
                 <>
-                  <button className="side-item" onClick={() => api.invoke('practice:open')}>
-                    Practice and debriefs
+                  <button className="side-item side-item-ext" onClick={() => api.invoke('practice:open')} title="Opens in its own window">
+                    Practice interview
+                    <ArrowUpRight size={16} strokeWidth={1.5} />
                   </button>
-                  <button className="side-item" onClick={() => api.invoke('history:open')}>
+                  <button className="side-item side-item-ext" onClick={() => api.invoke('history:open')} title="Opens in its own window">
                     History
+                    <ArrowUpRight size={16} strokeWidth={1.5} />
                   </button>
                 </>
               )}
@@ -93,6 +110,7 @@ export function SettingsApp() {
               exit={{ opacity: 0, y: 4 }}
               transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
             >
+              {page === 'start' && <Start p={p} go={setPage} />}
               {page === 'goals' && <Goals p={p} setP={setP} set={set} />}
               {page === 'answers' && <Answers s={p.settings} set={set} />}
               {page === 'phone' && <Phone />}
@@ -135,6 +153,89 @@ function Status({ level, children }: { level: 'ok' | 'warn' | 'error' | 'muted';
   return <div className={`status status-${level}`}>{children}</div>
 }
 
+// ---------------------------------------------------------------- get started
+
+function setupSteps(p: Payload) {
+  return [
+    {
+      title: 'Add your resume',
+      detail: 'Create a goal with your resume. Answers are built only from it and your notes.',
+      done: p.goals.some((g) => g.resume),
+      label: 'Open Goals',
+      page: 'goals' as Page,
+    },
+    {
+      title: 'Speech recognition',
+      detail: !p.sttInstalled
+        ? 'Not installed yet. Run npm run setup:stt in the project folder.'
+        : p.sttReady
+          ? 'Ready. Turns the interviewer and you into text, on this computer.'
+          : 'Starting. This takes a few seconds after the app opens.',
+      done: p.sttReady,
+      label: 'Open Speech',
+      page: 'speech' as Page,
+    },
+    {
+      title: 'Claude Code connected',
+      detail: 'Writes the answers using your Claude Pro plan.',
+      done: Boolean(p.claudePath),
+      label: 'Open Claude Code',
+      page: 'claude' as Page,
+    },
+    {
+      title: 'Pass the stealth test',
+      detail: 'Checks that screen shares cannot see the overlay.',
+      done: p.settings.stealthPassed,
+      label: 'Run test',
+      channel: 'stealth:run',
+    },
+    {
+      title: 'Do one practice interview',
+      detail: 'Claude asks questions out loud; you answer and get a debrief.',
+      done: p.practiceDone,
+      label: 'Open Practice',
+      channel: 'practice:open',
+    },
+  ] as { title: string; detail: string; done: boolean; label: string; page?: Page; channel?: string }[]
+}
+
+function Start({ p, go }: { p: Payload; go: (page: Page) => void }) {
+  const steps = setupSteps(p)
+  const left = steps.filter((s) => !s.done).length
+  return (
+    <div className="stack">
+      <p className="lead">{left ? `${left} of ${steps.length} steps left before your first interview.` : 'All set. You are ready for a real interview.'}</p>
+      <div className="steps">
+        {steps.map((s, i) => (
+          <div key={s.title} className={`step ${s.done ? 'step-done' : ''}`}>
+            <span className="step-mark">{s.done ? <Check size={16} strokeWidth={2} /> : i + 1}</span>
+            <span className="step-text">
+              <span className="step-title">{s.title}</span>
+              <span className="meta">{s.detail}</span>
+            </span>
+            {!s.done && (
+              <button className="btn" onClick={() => (s.page ? go(s.page) : api.invoke(s.channel!))}>
+                {s.label}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="hotkeys">
+        <div className="label">During an interview</div>
+        {HOTKEYS.filter((h) => h.top || h.id === 'keys').map((h) => (
+          <div key={h.id} className="hotkey-row">
+            <span className="kbd">
+              <Kbd k={h.cap} />
+            </span>
+            <span>{h.id === 'keys' ? 'Show every shortcut on the overlay' : h.desc}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- goals
 
 const blankGoal = (): Goal => ({
@@ -152,8 +253,15 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
   const [edit, setEdit] = useState<Goal | null>(p.goals.length ? null : blankGoal())
   const [msg, setMsg] = useState('')
   const [note, setNote] = useState('')
+  const [open, setOpen] = useState<number | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  useEffect(() => {
+    setOpen(null)
+    setConfirmDelete(false)
+  }, [edit?.id])
 
   if (edit) {
+    const isNew = !p.goals.some((g) => g.id === edit.id)
     const up = (patch: Partial<Goal>) => setEdit({ ...edit, ...patch })
     const pickResume = async () => {
       const [f] = await api.invoke('file:pick', false)
@@ -178,6 +286,17 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
     }
     return (
       <div className="stack">
+        {p.goals.length > 0 && (
+          <button className="text-btn back" onClick={() => (setEdit(null), setMsg(''))}>
+            <ChevronLeft size={16} strokeWidth={1.5} />
+            All goals
+          </button>
+        )}
+        <p className="lead">
+          {isNew
+            ? 'A goal is one job you are interviewing for. Add your resume, the job post and any notes. Answers are built only from these.'
+            : 'Changes take effect when you save.'}
+        </p>
         <div className="grid2">
           <Field label="Goal name">
             <input value={edit.name} onChange={(e) => up({ name: e.target.value })} placeholder="Acme support role" />
@@ -203,23 +322,37 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
           </div>
         </Field>
 
-        <Field label="Job description">
+        <Field label="Job description (optional)" hint="Paste the job post so answers match what they are looking for.">
           <textarea rows={8} value={edit.jd} onChange={(e) => up({ jd: e.target.value })} placeholder="Paste the job post" />
         </Field>
 
-        <Field label="Prep materials" hint="Notes, project summaries, STAR stories. The most relevant parts are sent with each question.">
+        <Field label="Prep materials" hint="Your own notes: STAR stories, intro pitch, answers to common questions. Click one to read or edit it. The parts that fit each question are used.">
           <div className="list">
-            {edit.materials.map((m, i) => (
-              <div key={i} className="list-row">
-                <span>{m.name}</span>
-                <span className="meta">{m.text.length.toLocaleString()} chars</span>
-                <button className="icon-btn" onClick={() => up({ materials: edit.materials.filter((_, j) => j !== i) })} title="Remove">
-                  <X size={16} strokeWidth={1.5} />
-                </button>
-              </div>
-            ))}
+            {edit.materials.map((m, i) => {
+              const setM = (patch: Partial<typeof m>) => up({ materials: edit.materials.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+              return (
+                <div key={i} className="material">
+                  <div className="list-row">
+                    <button className="material-name" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+                      <ChevronRight size={16} strokeWidth={1.5} className={`chev ${open === i ? 'chev-open' : ''}`} />
+                      {m.name}
+                    </button>
+                    <span className="meta">{m.text.split(/\s+/).filter(Boolean).length.toLocaleString()} words</span>
+                    <button className="icon-btn" onClick={() => up({ materials: edit.materials.filter((_, j) => j !== i) })} title="Remove">
+                      <X size={16} strokeWidth={1.5} />
+                    </button>
+                  </div>
+                  {open === i && (
+                    <div className="material-edit">
+                      <input value={m.name} onChange={(e) => setM({ name: e.target.value })} aria-label="Material name" />
+                      <textarea rows={14} value={m.text} onChange={(e) => setM({ text: e.target.value })} aria-label="Material text" />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
-          <textarea rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Paste a note or STAR story" />
+          <textarea rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Paste a new note or STAR story" />
           <div className="row">
             <button className="btn" onClick={addFiles}>
               Add files
@@ -244,15 +377,17 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
           <button className="btn" onClick={() => (setEdit(null), setMsg(''))}>
             Cancel
           </button>
-          {p.goals.some((g) => g.id === edit.id) && (
+          {!isNew && (
             <button
               className="btn btn-danger"
               onClick={async () => {
+                if (!confirmDelete) return setConfirmDelete(true)
                 setP(await api.invoke('goal:delete', edit.id))
                 setEdit(null)
               }}
+              onBlur={() => setConfirmDelete(false)}
             >
-              Delete
+              {confirmDelete ? 'Click again to delete' : 'Delete goal'}
             </button>
           )}
           {msg && <span className="inline-msg">{msg}</span>}
@@ -263,12 +398,16 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
 
   return (
     <div className="stack">
-      <p className="lead">A goal bundles your resume, the job description and prep notes. The active goal grounds every answer.</p>
+      <p className="lead">A goal is one job you are interviewing for: your resume, the job post and your notes. Answers use the active goal. Click a goal to edit it.</p>
       <div className="table">
         {p.goals.map((g) => (
           <div key={g.id} className="table-row" onClick={() => setEdit(structuredClone(g))}>
             <span className="table-main">{g.name}</span>
-            <span className="meta">{[g.role, g.company].filter(Boolean).join(' · ')}</span>
+            <span className="meta">
+              {[g.role !== g.name && g.role, g.company, `${g.materials.length} prep ${g.materials.length === 1 ? 'note' : 'notes'}`, !g.resume && 'no resume yet']
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
             {g.id === p.settings.activeGoalId ? (
               <span className="chip-sm chip-accent">Active</span>
             ) : (
@@ -282,6 +421,7 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
                 Set active
               </button>
             )}
+            <ChevronRight size={16} strokeWidth={1.5} className="row-chev" />
           </div>
         ))}
       </div>
@@ -297,15 +437,29 @@ function Goals({ p, setP, set }: { p: Payload; setP: (p: Payload) => void; set: 
 
 // ---------------------------------------------------------------- answers
 
+const SHAPE_HELP: Record<Settings['shape'], string> = {
+  concise: 'Concise: a few plain sentences you can say naturally.',
+  bulleted: 'Bulleted: short lines you can read off one by one.',
+  star: 'STAR: Situation, Task, Action, Result. Best for "tell me about a time" questions.',
+  code: 'Code: your approach in one line, with the code in a side panel.',
+}
+// About 150 spoken words a minute.
+const LENGTH_HELP: Record<Settings['length'], string> = {
+  brief: 'Brief: about 40 words, roughly 15 seconds spoken.',
+  standard: 'Standard: about 110 words, roughly 45 seconds spoken.',
+  detailed: 'Detailed: about 220 words, roughly 90 seconds spoken.',
+}
+
 const LANGS = ['match', 'English', 'Filipino', 'Spanish', 'Portuguese', 'French', 'German', 'Japanese', 'Hindi']
 
 function Answers({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
   return (
     <div className="stack">
-      <Field label="Answer shape" hint={`Coding questions always use Code. ${mod}S cycles shapes during a call.`}>
+      <p className="lead">Every answer starts with 2 or 3 key points to glance at. These settings control the full answer under them.</p>
+      <Field label="Answer shape" hint={`${SHAPE_HELP[s.shape]} Coding questions always use Code. ${mod}S switches shape during a call.`}>
         <Segmented value={s.shape} options={SHAPES} onChange={(shape) => set({ shape })} />
       </Field>
-      <Field label="Answer length">
+      <Field label="Answer length" hint={LENGTH_HELP[s.length]}>
         <Segmented value={s.length} options={LENGTHS} onChange={(length) => set({ length })} />
       </Field>
       <Field label="Answer automatically" hint={`When off, press ${mod}↵ to answer the last question.`}>
@@ -313,10 +467,10 @@ function Answers({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void 
           <button className={`switch ${s.autoAnswer ? 'on' : ''}`} onClick={() => set({ autoAnswer: !s.autoAnswer })} role="switch" aria-checked={s.autoAnswer}>
             <i />
           </button>
-          <span className="meta">{s.autoAnswer ? 'On: answers start when a question is detected' : 'Off'}</span>
+          <span className="meta">{s.autoAnswer ? 'On: an answer starts as soon as a question is heard' : 'Off: you ask for each answer'}</span>
         </div>
       </Field>
-      <Field label="Read the screen on coding questions" hint="When a spoken question is about code, the screen is read with Windows OCR and a visible problem is included. Adds about a second.">
+      <Field label="Read the screen on coding questions" hint="When the interviewer asks about code, the app also reads the problem shown on your screen. Adds about a second.">
         <div className="row">
           <button className={`switch ${s.autoCapture ? 'on' : ''}`} onClick={() => set({ autoCapture: !s.autoCapture })} role="switch" aria-checked={s.autoCapture}>
             <i />
@@ -334,7 +488,7 @@ function Answers({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void 
         </select>
       </Field>
       <div className="hotkeys">
-        <div className="label">Hotkeys</div>
+        <div className="label">Keyboard shortcuts · work from any app</div>
         {HOTKEYS.map((h) => (
           <div key={h.id} className="hotkey-row">
             <span className="kbd">
@@ -372,11 +526,13 @@ function Speech({ p, set }: { p: Payload; set: (s: Partial<Settings>) => void })
   return (
     <div className="stack">
       {!p.sttInstalled ? (
-        <Status level="error">Local Whisper is not installed. Run npm run setup:stt in the project folder.</Status>
+        <Status level="error">Speech recognition is not installed. Run npm run setup:stt in the project folder.</Status>
       ) : (
-        <Status level={p.sttReady ? 'ok' : 'warn'}>{p.sttReady ? 'Local Whisper running. Audio never leaves this machine.' : 'Loading the speech model'}</Status>
+        <Status level={p.sttReady ? 'ok' : 'warn'}>
+          {p.sttReady ? 'Speech recognition is ready. Audio never leaves this computer.' : 'Speech recognition is starting. This takes a few seconds.'}
+        </Status>
       )}
-      <Field label="Whisper model" hint="Changing the model restarts the speech engine. First use downloads the model.">
+      <Field label="Speech model" hint="Bigger models understand speech better but need more memory. Keep the first one on this PC. Changing it restarts speech recognition.">
         <select value={p.settings.whisperModel} onChange={(e) => set({ whisperModel: e.target.value })}>
           {MODELS.map(([v, l]) => (
             <option key={v} value={v}>
@@ -414,7 +570,11 @@ function Claude({ p, set }: { p: Payload; set: (s: Partial<Settings>) => void })
   const [busy, setBusy] = useState(false)
   return (
     <div className="stack">
-      {p.claudePath ? <Status level="ok">Found Claude Code at {p.claudePath}</Status> : <Status level="error">Claude Code not found. Install it, run claude once and sign in with your Pro plan.</Status>}
+      {p.claudePath ? (
+        <Status level="ok">Claude Code is installed. Answers use your Claude Pro plan, not paid API credits.</Status>
+      ) : (
+        <Status level="error">Claude Code not found. Install it, run claude once in a terminal and sign in with your Pro plan.</Status>
+      )}
       {p.apiKeyWarning && (
         <Status level="warn">ANTHROPIC_API_KEY is set on this machine. The app removes it for its Claude calls, so your Pro subscription is used, not API billing.</Status>
       )}
@@ -427,8 +587,8 @@ function Claude({ p, set }: { p: Payload; set: (s: Partial<Settings>) => void })
           ))}
         </select>
       </Field>
-      <Field label="Custom claude path" hint="Leave empty to find it automatically.">
-        <input value={p.settings.claudePath} onChange={(e) => set({ claudePath: e.target.value })} placeholder="C:\path\to\claude.exe" />
+      <Field label="Claude Code location (optional)" hint={p.claudePath ? `Found automatically: ${p.claudePath}` : 'Only needed if it is not found automatically.'}>
+        <input value={p.settings.claudePath} onChange={(e) => set({ claudePath: e.target.value })} placeholder="Leave empty to find it automatically" />
       </Field>
       <div className="row">
         <button
@@ -456,7 +616,7 @@ function Claude({ p, set }: { p: Payload; set: (s: Partial<Settings>) => void })
           </span>
         )}
       </div>
-      <p className="lead">During a call one Claude Code process stays warm, so answers start in about a second. It runs with tools off and your own hooks, plugins and CLAUDE.md skipped.</p>
+      <p className="lead">Claude stays ready in the background, so answers start in about a second. It can't run tools or touch your files.</p>
     </div>
   )
 }
@@ -532,16 +692,19 @@ function Stealth() {
   return (
     <div className="stack">
       <p className="lead">
-        The overlay and this window are excluded from screen capture at the OS level (Windows display affinity), so Zoom, Meet, Teams, Discord and OBS do not see
-        them. The overlay never takes keyboard focus.
+        When you share your screen in Zoom, Meet, Teams, Discord or OBS, the overlay and the app's windows are left out of the shared picture. You still see them. The
+        overlay also never steals your typing focus.
       </p>
-      <p className="lead">The test puts a checkerboard behind the overlay, captures the screen the way a share does, and checks whether the overlay shows up.</p>
+      <p className="lead">The test checks this on your computer in a few seconds: it captures your screen the way a share does and looks for the overlay.</p>
       <div className="row">
         <button className="btn btn-primary" onClick={() => api.invoke('stealth:run')}>
           Run stealth test
         </button>
       </div>
-      <p className="lead">Before a real interview, also share your screen in a test meeting and confirm the overlay is missing from the shared view.</p>
+      <Status level="muted">
+        Before a real interview, share your whole screen in a test meeting and check from your phone that the overlay doesn't appear. A phone camera pointed at your
+        screen can still see it.
+      </Status>
     </div>
   )
 }

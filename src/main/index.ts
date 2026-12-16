@@ -544,6 +544,7 @@ async function runStealthTest() {
     rect: { x: rect.x * pk, y: rect.y * pk, width: rect.width * pk, height: rect.height * pk },
   }
   if (!win.isDestroyed()) win.webContents.send('stealth:result', result)
+  if (result.excluded && !process.argv.some((a) => a.startsWith('--selftest'))) store.setSettings({ stealthPassed: true })
   return result
 }
 
@@ -629,7 +630,7 @@ async function uiSelfTest() {
   try {
     overlay.setSize(OVERLAY_W, 440)
     overlay.showInactive()
-    if (overlay.webContents.isLoading()) await new Promise((r) => overlay.webContents.once('did-finish-load', r))
+    if (overlay.webContents.isLoading()) await new Promise<void>((r) => overlay.webContents.once('did-finish-load', () => r()))
     await wait(1500)
     state.goalName = 'Sample goal'
     push()
@@ -641,6 +642,41 @@ async function uiSelfTest() {
     state.answer = { id: 1, question: 'How do you handle an angry customer?', qtype: 'behavioral', shape: 'concise', done: true, t: Date.now(), text: '- Listen first, then restate the problem\n- Give a clear next step and a time\n---\nI let them finish.' }
     push()
     await shot('answer')
+
+    // Every other window, for a UX review. Read-only: nothing is clicked that saves.
+    const capture = async (win: BrowserWindow, name: string) => {
+      win.webContents.setBackgroundThrottling(false) // page transitions run on animation frames
+      await wait(1500)
+      const png = join(app.getPath('userData'), `selftest-ui-${name}.png`)
+      writeFileSync(png, (await win.webContents.capturePage()).toPNG())
+      log(name, png)
+    }
+    const ready = (win: BrowserWindow) =>
+      win.webContents.isLoading() ? new Promise<void>((r) => win.webContents.once('did-finish-load', () => r())) : Promise.resolve()
+    const click = (win: BrowserWindow, text: string) =>
+      win.webContents.executeJavaScript(
+        `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(text)})?.click()`
+      )
+
+    openSettings()
+    await ready(settingsWin!)
+    for (const page of ['Get started', 'Goals', 'Answer style', 'Phone panel', 'Speech', 'Claude Code', 'Stealth']) {
+      await click(settingsWin!, page)
+      await capture(settingsWin!, `settings-${page.toLowerCase().replace(/ /g, '-')}`)
+    }
+    // Goal editor with the first prep note open. Nothing is saved.
+    await click(settingsWin!, 'Goals')
+    await wait(600)
+    await settingsWin!.webContents.executeJavaScript(`document.querySelector('.table-row')?.click()`)
+    await wait(600)
+    await settingsWin!.webContents.executeJavaScript(`document.querySelector('.material-name')?.click(); document.querySelector('.content').scrollTop = 420`)
+    await capture(settingsWin!, 'settings-goal-editor')
+    openPractice()
+    await ready(practiceWin!)
+    await capture(practiceWin!, 'practice')
+    openHistory()
+    await ready(historyWin!)
+    await capture(historyWin!, 'history')
   } catch (e) {
     log('FAILED', String((e as Error).stack ?? e))
   }
@@ -830,6 +866,7 @@ function settingsPayload() {
     apiKeyWarning: apiKeyInEnv(),
     sttReady: stt.ready,
     sttInstalled: Boolean(stt.python()),
+    practiceDone: store.readSessions().some((x) => x.kind === 'practice'),
   }
 }
 
@@ -847,7 +884,7 @@ function applySettings(patch: Partial<Settings>) {
 function registerIpc() {
   ipcMain.handle('state:get', () => state)
   ipcMain.handle('settings:get', () => settingsPayload())
-  ipcMain.handle('settings:set', (_e, { companion: _c, companionToken: _t, ...patch }: Partial<Settings>) => applySettings(patch))
+  ipcMain.handle('settings:set', (_e, { companion: _c, companionToken: _t, stealthPassed: _p, ...patch }: Partial<Settings>) => applySettings(patch))
   ipcMain.handle('companion:info', () => companionInfo())
   ipcMain.handle('companion:set', async (_e, on: boolean) => {
     store.setSettings({ companion: on })

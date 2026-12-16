@@ -93,9 +93,17 @@ function App() {
         <main className="content scroll">
           <AnimatePresence mode="wait">
             {!sel ? (
-              <motion.p key="empty" className="lead" {...enter}>
-                Sessions appear here after you listen to a call or finish a practice interview. Everything is stored on this machine.
-              </motion.p>
+              <motion.div key="empty" className="stack" {...enter}>
+                <p className="lead">
+                  Each live interview and practice interview is saved here with its transcript, the suggested answers and a debrief. Everything stays on this
+                  computer.
+                </p>
+                <div className="row">
+                  <button className="btn btn-primary" onClick={() => api.invoke('practice:open')}>
+                    Start a practice interview
+                  </button>
+                </div>
+              </motion.div>
             ) : (
               <motion.div key={sel.id} className="stack" {...enter}>
                 <div className="row hist-head">

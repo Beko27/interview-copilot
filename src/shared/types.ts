@@ -48,6 +48,8 @@ export interface Settings {
   companion: boolean
   /** Secret in the phone link; regenerate to lock out old devices. */
   companionToken: string
+  /** The built-in stealth test has passed on this machine (for the Get started checklist). */
+  stealthPassed: boolean
 }
 
 export interface Answer {
