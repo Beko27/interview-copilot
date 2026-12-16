@@ -13,11 +13,17 @@ interface Payload {
   sttInstalled: boolean
 }
 
-type Page = 'goals' | 'answers' | 'speech' | 'claude' | 'stealth'
+type Page = 'goals' | 'answers' | 'phone' | 'speech' | 'claude' | 'stealth'
 
 const NAV: { section: string; items: [Page, string][] }[] = [
   { section: 'Workspace', items: [['goals', 'Goals']] },
-  { section: 'Answers', items: [['answers', 'Answer style']] },
+  {
+    section: 'Answers',
+    items: [
+      ['answers', 'Answer style'],
+      ['phone', 'Phone panel'],
+    ],
+  },
   {
     section: 'System',
     items: [
@@ -31,6 +37,7 @@ const NAV: { section: string; items: [Page, string][] }[] = [
 const TITLES: Record<Page, string> = {
   goals: 'Goals',
   answers: 'Answer style',
+  phone: 'Phone panel',
   speech: 'Speech',
   claude: 'Claude Code',
   stealth: 'Stealth',
@@ -86,6 +93,7 @@ export function SettingsApp() {
             >
               {page === 'goals' && <Goals p={p} setP={setP} set={set} />}
               {page === 'answers' && <Answers s={p.settings} set={set} />}
+              {page === 'phone' && <Phone />}
               {page === 'speech' && <Speech p={p} set={set} />}
               {page === 'claude' && <Claude p={p} set={set} />}
               {page === 'stealth' && <Stealth />}
@@ -456,6 +464,71 @@ function Claude({ p, set }: { p: Payload; set: (s: Partial<Settings>) => void })
         )}
       </div>
       <p className="lead">During a call one Claude Code process stays warm, so answers start in about a second. It runs with tools off and your own hooks, plugins and CLAUDE.md skipped.</p>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- phone panel
+
+interface PhoneInfo {
+  running: boolean
+  url: string
+  qr: string
+  clients: number
+}
+
+function Phone() {
+  const [info, setInfo] = useState<PhoneInfo | null>(null)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    const load = () => api.invoke('companion:info').then(setInfo)
+    load()
+    const t = setInterval(load, 3000) // device count
+    return () => clearInterval(t)
+  }, [])
+  if (!info) return null
+  return (
+    <div className="stack">
+      <p className="lead">
+        Mirror the current question and answer on your phone, for phone-screen interviews or a second screen. Read-only, over your own Wi-Fi only. Nothing goes through
+        the internet.
+      </p>
+      <Field label="Serve on this network">
+        <div className="row">
+          <button className={`switch ${info.running ? 'on' : ''}`} onClick={async () => setInfo(await api.invoke('companion:set', !info.running))} role="switch" aria-checked={info.running}>
+            <i />
+          </button>
+          <span className="meta">{info.running ? `On · ${info.clients} ${info.clients === 1 ? 'device' : 'devices'} connected` : 'Off'}</span>
+        </div>
+      </Field>
+      {info.running && (
+        <>
+          <div className="phone-qr">
+            <img src={info.qr} width={160} height={160} alt="QR code with the phone link" />
+            <div className="stack">
+              <p className="lead">Scan with your phone camera, or open the link. The phone must be on the same Wi-Fi.</p>
+              <code className="phone-url">{info.url}</code>
+              <div className="row">
+                <button
+                  className="btn"
+                  onClick={() => {
+                    api.invoke('clipboard:write', info.url)
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 1500)
+                  }}
+                >
+                  {copied ? 'Copied' : 'Copy link'}
+                </button>
+                <button className="btn" onClick={async () => setInfo(await api.invoke('companion:reset'))}>
+                  New link
+                </button>
+              </div>
+            </div>
+          </div>
+          <Status level="warn">The link holds a secret key. Anyone on your Wi-Fi with it can read your answers, so don't share it. New link disconnects every device.</Status>
+          <p className="lead">The first time, Windows may ask whether to allow Interview Copilot on private networks. Allow it, or the phone cannot connect.</p>
+        </>
+      )}
     </div>
   )
 }

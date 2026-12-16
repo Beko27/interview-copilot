@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
 import type { Answer, Goal, Settings, Turn } from '../shared/types'
 
 const dir = () => app.getPath('userData')
@@ -18,6 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   whisperModel: 'large-v3-turbo',
   claudeModel: 'sonnet',
   claudePath: '',
+  companion: false,
+  companionToken: '',
 }
 
 interface Data {
@@ -27,15 +30,21 @@ interface Data {
 
 let data: Data | null = null
 
+export const newToken = () => randomBytes(18).toString('base64url')
+
 export function load(): Data {
   if (data) return data
   let raw: Partial<Data> = {}
-  try {
-    raw = JSON.parse(readFileSync(dataFile(), 'utf8'))
-  } catch {
-    // first run or unreadable file: start from defaults
+  if (existsSync(dataFile())) {
+    try {
+      raw = JSON.parse(readFileSync(dataFile(), 'utf8').replace(/^﻿/, '')) // editors may add a BOM
+    } catch {
+      // Unreadable: keep a copy so the next save cannot destroy the user's goals.
+      renameSync(dataFile(), `${dataFile()}.unreadable-${Date.now()}`)
+    }
   }
   data = { settings: { ...DEFAULT_SETTINGS, ...raw.settings }, goals: raw.goals ?? [] }
+  if (!data.settings.companionToken) data.settings.companionToken = newToken()
   return data
 }
 

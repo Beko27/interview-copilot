@@ -20,7 +20,9 @@ import { parseAnswer } from '../shared/answer'
 import { DEBRIEF_FORMAT, parseDebrief } from '../shared/debrief'
 import { classify, isNoise, isQuestion, looksLikeCodingScreen } from '../shared/detect'
 import { SHAPES, type Answer, type Goal, type OverlayState, type Settings, type Speaker, type Turn } from '../shared/types'
+import QRCode from 'qrcode'
 import { ClaudeSession, SETUP_URL, apiKeyInEnv, cliEnv, findClaude } from './claude'
+import { Companion } from './companion'
 import { captureDisplay, cursorDisplay, ocr } from './ocr'
 import { fileToText } from './parse'
 import { Practice } from './practice'
@@ -93,6 +95,42 @@ let sessionStart = 0
 
 function push() {
   if (!overlay.isDestroyed()) overlay.webContents.send('state', state)
+  if (companion.running) {
+    const a = state.answer
+    const p = a ? parseAnswer(a.text) : null
+    companion.publish({
+      status: state.status,
+      shape: a?.shape ?? state.shape,
+      question: a?.question ?? state.question,
+      points: p?.points ?? [],
+      full: p?.full ?? '',
+      code: p?.code ?? null,
+      done: a?.done ?? true,
+      error: a?.error ?? '',
+      goal: state.goalName,
+    })
+  }
+}
+
+const companion = new Companion(() => store.getSettings().companionToken, join(app.getAppPath(), 'node_modules', 'geist', 'dist', 'fonts'))
+
+async function companionInfo() {
+  if (!companion.running) return { running: false, url: '', qr: '', clients: 0 }
+  const url = companion.url()
+  const qr = await QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: '#FAFAFA', light: '#111113' } })
+  return { running: true, url, qr, clients: companion.clientCount }
+}
+
+async function setCompanion(on: boolean) {
+  if (on) {
+    try {
+      await companion.start()
+      push()
+    } catch (e) {
+      store.setSettings({ companion: false })
+      notice(`Phone panel could not start: ${(e as Error).message}`, 'error', 6000)
+    }
+  } else companion.stop()
 }
 
 let noticeTimer: NodeJS.Timeout | undefined
@@ -579,6 +617,51 @@ async function ocrSelfTest() {
   app.quit()
 }
 
+/** --selftest=companion: token check, live SSE update, phone-size screenshot. No Claude calls. */
+async function companionSelfTest() {
+  try {
+    await companion.start()
+    const url = companion.url()
+    const token = store.getSettings().companionToken
+    const base = url.split('?')[0]
+    log('no token', (await fetch(base)).status)
+    log('wrong token', (await fetch(base + '?t=nope')).status)
+    log('page', (await fetch(url)).status)
+    log('font', (await fetch(`${base}font/sans.woff2?t=${token}`)).status)
+
+    // Read the event stream and look for the fake answer pushed below.
+    const ctrl = new AbortController()
+    const res = await fetch(`${base}events?t=${token}`, { signal: ctrl.signal })
+    const reader = res.body!.getReader()
+    state.status = 'answering'
+    state.answer = { id: 999, question: 'How do you handle an angry customer?', qtype: 'behavioral', shape: 'concise', done: false, t: Date.now(), text: '- Listen first, then restate the problem\n- Give a clear next step and a time\n---\nI let them finish, repeat the issue back so they know I have it, then' }
+    push()
+    let got = ''
+    const deadline = Date.now() + 3000
+    while (!got.includes('Listen first') && Date.now() < deadline) got += new TextDecoder().decode((await reader.read()).value)
+    log('sse update', got.includes('Listen first'))
+    log('clients', companion.clientCount)
+
+    const phone = new BrowserWindow({ width: 390, height: 640, show: false })
+    await phone.loadURL(url)
+    await wait(1200)
+    const png = join(app.getPath('userData'), 'selftest-companion.png')
+    writeFileSync(png, (await phone.webContents.capturePage()).toPNG())
+    log('phone png', png)
+    phone.destroy()
+
+    store.setSettings({ companionToken: store.newToken() })
+    companion.kick()
+    log('old token after reset', (await fetch(`${base}?t=${token}`)).status)
+    store.setSettings({ companionToken: token })
+    ctrl.abort()
+  } catch (e) {
+    log('FAILED', String((e as Error).stack ?? e))
+  }
+  companion.stop()
+  app.quit()
+}
+
 /** --selftest=history: render a sample session, check id validation, clean up. No Claude calls. */
 async function historySelfTest() {
   const id = 'selftest-history'
@@ -734,7 +817,18 @@ function applySettings(patch: Partial<Settings>) {
 function registerIpc() {
   ipcMain.handle('state:get', () => state)
   ipcMain.handle('settings:get', () => settingsPayload())
-  ipcMain.handle('settings:set', (_e, patch: Partial<Settings>) => applySettings(patch))
+  ipcMain.handle('settings:set', (_e, { companion: _c, companionToken: _t, ...patch }: Partial<Settings>) => applySettings(patch))
+  ipcMain.handle('companion:info', () => companionInfo())
+  ipcMain.handle('companion:set', async (_e, on: boolean) => {
+    store.setSettings({ companion: on })
+    await setCompanion(on)
+    return companionInfo()
+  })
+  ipcMain.handle('companion:reset', () => {
+    store.setSettings({ companionToken: store.newToken() })
+    companion.kick() // old links stop working at once
+    return companionInfo()
+  })
   ipcMain.handle('goal:save', (_e, goal: Goal) => {
     store.saveGoal(goal)
     if (goal.id === store.getSettings().activeGoalId) restartClaude()
@@ -894,6 +988,11 @@ app.whenReady().then(() => {
     void historySelfTest()
     return
   }
+  if (process.argv.includes('--selftest=companion')) {
+    void companionSelfTest()
+    return
+  }
+  if (s.companion) void setCompanion(true)
   if (!store.getGoals().length) openSettings()
 })
 
@@ -907,4 +1006,5 @@ app.on('will-quit', () => {
   practice.stop()
   stt.stop()
   claude?.stop()
+  companion.stop()
 })

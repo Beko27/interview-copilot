@@ -311,6 +311,24 @@ select option {
   background: var(--status-error);
 }
 
+.phone-qr {
+  display: flex;
+  gap: var(--s-16);
+  align-items: flex-start;
+}
+.phone-qr img {
+  flex: none;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-pill);
+}
+.phone-url {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  color: var(--text-secondary);
+  word-break: break-all;
+  user-select: text;
+}
+
 .inline-msg {
   font-size: var(--fs-12);
   color: var(--text-tertiary);

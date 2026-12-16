@@ -44,6 +44,10 @@ export interface Settings {
   claudeModel: string
   /** Optional override for the claude executable path. */
   claudePath: string
+  /** Serve the read-only phone panel on the local network. */
+  companion: boolean
+  /** Secret in the phone link; regenerate to lock out old devices. */
+  companionToken: string
 }
 
 export interface Answer {
