@@ -955,6 +955,22 @@ function registerIpc() {
   ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(text))
   ipcMain.handle('overlay:listen', () => toggleListening())
   ipcMain.handle('overlay:hide', () => overlay.hide())
+  // Drag: a non-focusable window can't use the title-bar drag on Windows, so follow the cursor while the button is held.
+  let dragTimer: NodeJS.Timeout | undefined
+  ipcMain.handle('overlay:drag', (_e, on: boolean) => {
+    clearInterval(dragTimer)
+    if (!on) return
+    const c = screen.getCursorScreenPoint()
+    const [wx, wy] = overlay.getPosition()
+    const dx = c.x - wx
+    const dy = c.y - wy
+    const started = Date.now()
+    dragTimer = setInterval(() => {
+      const p = screen.getCursorScreenPoint()
+      overlay.setPosition(p.x - dx, p.y - dy)
+      if (Date.now() - started > 60000) clearInterval(dragTimer) // safety if the release is never seen
+    }, 16)
+  })
   ipcMain.handle('overlay:height', (_e, h: number) => {
     const b = overlay.getBounds()
     overlay.setBounds({ ...b, height: Math.max(240, Math.min(960, Math.round(h))) })

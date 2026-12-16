@@ -73,7 +73,17 @@ export function Overlay() {
   return (
     <div className="root" style={{ '--rest-opacity': s.opacity } as CSSProperties}>
       <section className="panel">
-        <header className="topbar">
+        <header
+          className="topbar"
+          title="Drag to move"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            api.invoke('overlay:drag', true)
+          }}
+          onPointerUp={() => api.invoke('overlay:drag', false)}
+          onLostPointerCapture={() => api.invoke('overlay:drag', false)}
+        >
           <GripHorizontal size={16} strokeWidth={1.5} className="grip" />
           <StatusPill status={s.status} />
           <div className="topbar-right">
